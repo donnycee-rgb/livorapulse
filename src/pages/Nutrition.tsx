@@ -594,9 +594,10 @@ export default function Nutrition() {
   }
 
   const [tab, setTab] = useState<NutritionTab>('overview')
-  const calPct = Math.min(Math.round((totals.calories / calorieGoal) * 100), 100)
+  const rawCalPct = Math.round((totals.calories / calorieGoal) * 100)
+  const calPct = Math.min(rawCalPct, 100)
   const plate = plateSlices(totals)
-  const calColor = calPct > 110 ? '#FF6B6B' : calPct >= 80 ? HABIT.steps.hex : HABIT.meals.hex
+  const calColor = rawCalPct > 100 ? '#FF6B6B' : rawCalPct >= 80 ? HABIT.steps.hex : HABIT.meals.hex
 
   const groupedEntries = MEAL_TYPES.map(m => ({
     ...m,
@@ -610,7 +611,13 @@ export default function Nutrition() {
       <PageHeader icon={UtensilsCrossed} tint={HABIT.meals.rgb} title="Nutrition"
         subtitle={totals.calories === 0
           ? 'Log your meals to track today'
-          : `${Math.round(totals.calories)} kcal so far · ${calPct >= 100 ? 'goal reached' : `${calorieGoal - Math.round(totals.calories)} kcal to go`}`} />
+          : `${Math.round(totals.calories)} kcal so far · ${
+              rawCalPct > 100
+                ? `${Math.round(totals.calories) - calorieGoal} kcal over goal`
+                : rawCalPct === 100
+                ? 'goal reached'
+                : `${calorieGoal - Math.round(totals.calories)} kcal to go`
+            }`} />
 
       {/* Hero: today's calories as a ring, macros and water beside it */}
       <section className="lp-card rounded-3xl p-5 relative overflow-hidden" aria-label="Today's food">
@@ -626,9 +633,15 @@ export default function Nutrition() {
             </RingGauge>
             <div className="min-w-0 flex flex-col [&>*]:flex-1">
               <div className="text-[12px] font-semibold text-ui-muted">Calories today</div>
-              <div className="text-[28px] font-extrabold text-ui-ink leading-tight tabular-nums">{calPct}%</div>
+              <div className="text-[28px] font-extrabold text-ui-ink leading-tight tabular-nums">{rawCalPct}%</div>
               <div className="text-[12px] font-semibold" style={{ color: calColor }}>
-                {totals.calories === 0 ? 'Nothing logged yet' : calPct > 110 ? 'Over your goal' : calPct >= 80 ? 'On track' : `${Math.max(0, calorieGoal - Math.round(totals.calories))} kcal left`}
+                {totals.calories === 0
+                  ? 'Nothing logged yet'
+                  : rawCalPct > 100
+                  ? `${Math.round(totals.calories) - calorieGoal} kcal over your goal`
+                  : rawCalPct >= 80
+                  ? 'On track'
+                  : `${Math.max(0, calorieGoal - Math.round(totals.calories))} kcal left`}
               </div>
             </div>
           </div>
