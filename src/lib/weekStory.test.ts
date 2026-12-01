@@ -40,7 +40,15 @@ describe('moodForecastSentence', () => {
       .toBe('Mostly bright this week, with showers on Wednesday.')
   })
   it('is gentle about a hard week', () => {
-    expect(moodForecastSentence([{ day: 'Mon', emoji: '😣' }, { day: 'Tue', emoji: '😕' }], 'Tue')).toContain('Be gentle with yourself')
+    expect(moodForecastSentence([
+      { day: 'Mon', emoji: '😣' }, { day: 'Tue', emoji: '😕' }, { day: 'Wed', emoji: '😣' },
+    ], 'Wed')).toContain('Be gentle with yourself')
+  })
+  it('reports coverage instead of a forecast with too few logged days', () => {
+    expect(moodForecastSentence([{ day: 'Mon', emoji: '😄' }, { day: 'Tue', emoji: '🙂' }], 'Tue'))
+      .toBe('Mood logged on 2 of 2 days so far.')
+    expect(moodForecastSentence([{ day: 'Mon', emoji: '😄' }, { day: 'Tue', emoji: '🙂' }], 'Thu'))
+      .toBe('Mood logged on 2 of 4 days so far.')
   })
 })
 

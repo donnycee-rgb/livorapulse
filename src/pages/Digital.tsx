@@ -7,7 +7,7 @@ import { HABIT } from '../theme/habits'
 import ScreenSplitBar from '../components/visuals/ScreenSplitBar'
 import WeekDots from '../components/visuals/WeekDots'
 import SeeDetails from '../components/visuals/SeeDetails'
-import { weekSentence } from '../lib/weekStory'
+import { daysSoFar, weekSentence } from '../lib/weekStory'
 import { screenSplitSentence } from '../lib/visualStories'
 import toast from 'react-hot-toast'
 import {
@@ -145,7 +145,7 @@ function FocusModeCard({ enabled, onToggle }: { enabled: boolean; onToggle: () =
           <div>
             <div className="text-sm font-semibold text-black/75 dark:text-white/70">Focus Mode</div>
             <div className="text-xs text-black/40 dark:text-white/35 mt-0.5">
-              {enabled ? 'On. Fewer distractions, and your focus score gets a boost.' : 'Cuts distractions and gives your focus score a boost'}
+              {enabled ? 'On. Does not block apps or change your score.' : 'Shows focus mode in the app. Does not block apps or change your score.'}
             </div>
           </div>
         </div>
@@ -284,7 +284,7 @@ function CategoryBreakdownCard({ categories }: {
       <p className="text-xs text-black/40 dark:text-white/35 mt-3 leading-relaxed">
         {categories.find(c => c.category === 'Productive' && c.minutes > 0)
           ? `${Math.round((((categories.find(c => c.category === 'Productive')?.minutes ?? 0)) / total) * 100)}% of your screen time is productive.`
-          : 'Log productive sessions to improve your digital score.'
+          : 'No productive screen time logged.'
         }
       </p>
     </div>
@@ -298,10 +298,12 @@ function WeeklySummaryCard({ weeklyScreen }: {
   weeklyScreen: Array<{ day: string; minutes: number }>
 }) {
   const screenGoal = useAppStore((s) => selectProgressiveGoals(s).goalScreenMinutes)
+  const sofar = new Set<string>(daysSoFar(getDayKey()))
   const total = weeklyScreen.reduce((s, x) => s + x.minutes, 0)
-  const avg = Math.round(total / 7)
-  const daysOver = weeklyScreen.filter(x => x.minutes > screenGoal).length
-  const bestDay = [...weeklyScreen].sort((a, b) => a.minutes - b.minutes).find(x => x.minutes > 0)
+  const loggedDays = weeklyScreen.filter((x) => sofar.has(x.day) && x.minutes > 0).length
+  const avg = loggedDays > 0 ? Math.round(total / loggedDays) : 0
+  const daysOver = weeklyScreen.filter(x => sofar.has(x.day) && x.minutes > screenGoal).length
+  const bestDay = [...weeklyScreen].sort((a, b) => a.minutes - b.minutes).find(x => sofar.has(x.day) && x.minutes > 0)
 
   return (
     <div className="rounded-3xl p-4 lp-card">
@@ -313,15 +315,15 @@ function WeeklySummaryCard({ weeklyScreen }: {
       </div>
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
-          <span className="text-xs text-black/45 dark:text-white/40">Daily average</span>
-          <span className="text-sm font-bold text-black/80 dark:text-white/80">{formatMinutesToHM(avg)}</span>
+          <span className="text-xs text-black/45 dark:text-white/40">Average logged day</span>
+          <span className="text-sm font-bold text-black/80 dark:text-white/80">{loggedDays > 0 ? formatMinutesToHM(avg) : 'No data'}</span>
         </div>
         <div className="flex items-center justify-between">
           <span className="text-xs text-black/45 dark:text-white/40">Days over limit</span>
           <span className={clsx(
             'text-sm font-bold',
             daysOver === 0 ? 'text-lp-primary' : daysOver <= 2 ? 'text-yellow-500' : 'text-lp-alert',
-          )}>{daysOver} / 7</span>
+          )}>{daysOver} / {sofar.size}</span>
         </div>
         {bestDay && (
           <div className="flex items-center justify-between">
@@ -392,11 +394,11 @@ export default function Digital() {
 
   const headline = useMemo(() => {
     if (todayScreen === 0) return 'No screen time logged yet today.'
-    if (todayScreen <= 60) return `Only ${formatMinutesToHM(todayScreen)} of screen time today. Excellent balance.`
-    if (todayScreen <= 120) return `${formatMinutesToHM(todayScreen)} of screen time today, well within your limit.`
-    if (todayScreen <= screenGoal) return `${formatMinutesToHM(todayScreen)} of screen time today. ${formatMinutesToHM(screenGoal - todayScreen)} left before your limit.`
-    return `${formatMinutesToHM(todayScreen)} today. That's ${formatMinutesToHM(todayScreen - screenGoal)} over your daily limit.`
-  }, [todayScreen])
+    if (todayScreen > screenGoal) {
+      return `${formatMinutesToHM(todayScreen)} today. That's ${formatMinutesToHM(todayScreen - screenGoal)} over your ${formatMinutesToHM(screenGoal)} limit.`
+    }
+    return `${formatMinutesToHM(todayScreen)} today. ${formatMinutesToHM(screenGoal - todayScreen)} under your ${formatMinutesToHM(screenGoal)} limit.`
+  }, [todayScreen, screenGoal])
 
   const overLimit = todayScreen > screenGoal
   const categoryMin = (c: AppCategory) => digital.appUsageCategoriesMin.find((x) => x.category === c)?.minutes ?? 0

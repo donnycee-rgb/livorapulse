@@ -13,9 +13,9 @@ import { apiRequest } from '../api/client'
 import { useAuthStore } from '../store/useAuthStore'
 
 export type OutboxItem = {
-  /** Also the Idempotency-Key the server dedupes on */
+  
   id: string
-  /** Whose log this is: never uploaded to a different account */
+ 
   userId: string
   path: string
   body: Record<string, unknown>
@@ -138,7 +138,6 @@ function notifyQueued(): void {
   toast("Saved on your phone. It'll upload when you're back online.", { id: 'outbox-queued', icon: createElement(CloudOff, { size: 18, 'aria-hidden': true }) })
 }
 
-// ─── Uploading what's waiting ────────────────────────────────────────────────
 let flushing: Promise<FlushResult> | null = null
 
 export type FlushResult = { sent: number; dropped: number; left: number }

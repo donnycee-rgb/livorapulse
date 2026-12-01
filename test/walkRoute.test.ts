@@ -21,6 +21,13 @@ describe('which journey a person sees', () => {
     expect(journeyFor({ walkArea: 'Your area', walkRoute: null })).toMatchObject({ stops: DISTANCE_MARKS, kind: 'distances' })
     expect(journeyFor({ walkArea: 'Kondele', walkRoute: [{ name: 'x' }] })).toMatchObject({ kind: 'distances' })
   })
+
+  it('drops a saved stop that repeats the start label', () => {
+    const saved = [{ name: 'Ruiru', km: 10 }, ...stops]
+    const j = journeyFor({ walkArea: 'near Ruiru', walkRoute: saved })
+    expect(j.start).toBe('near Ruiru')
+    expect(j.stops.some((s) => s.name === 'Ruiru')).toBe(false)
+  })
 })
 
 it('a location is rounded to about 1 km before it leaves the phone', () => {
@@ -31,4 +38,5 @@ it('a location is rounded to about 1 km before it leaves the phone', () => {
 it('a week of walking along the route', () => {
   expect(journeyOn(stops, 30)).toEqual({ reached: { name: 'Ahero', km: 24 }, next: { name: 'Kakamega', km: 51, toGo: 21 } })
   expect(journeyOn(stops, 1).reached).toBeNull()
+  expect(journeyOn(stops, 50.99).next?.toGo).toBe(0.1)
 })

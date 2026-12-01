@@ -69,9 +69,17 @@ const MOOD_SCORE: Record<MoodEmoji, number> = { '😄': 5, '🙂': 4, '😐': 3,
 
 /** "Mostly sunny this week, with a cloudy Wednesday." Null when no moods are logged. */
 export function moodForecastSentence(byDay: Array<{ day: DayKey | string; emoji: MoodEmoji | null }>, today: DayKey): string | null {
-  const sofar = new Set<string>(daysSoFar(today))
-  const logged = byDay.filter((d): d is { day: DayKey; emoji: MoodEmoji } => d.emoji !== null && sofar.has(d.day))
+  const sofar = daysSoFar(today)
+  const inWeek = new Set<string>(sofar)
+  const logged = byDay.filter((d): d is { day: DayKey; emoji: MoodEmoji } => d.emoji !== null && inWeek.has(d.day))
   if (logged.length === 0) return null
+  // A forecast needs at least three logged days and half the days so far.
+  // Otherwise say how much is logged instead of averaging a handful of days
+  // into "Sunny this week".
+  const enoughForForecast = logged.length >= 3 && logged.length * 2 >= sofar.length
+  if (!enoughForForecast) {
+    return `Mood logged on ${logged.length} of ${sofar.length} ${sofar.length === 1 ? 'day' : 'days'} so far.`
+  }
   const avg = logged.reduce((s, d) => s + MOOD_SCORE[d.emoji], 0) / logged.length
   const overall = avg >= 4.3 ? 'Sunny' : avg >= 3.6 ? 'Mostly bright' : avg >= 2.8 ? 'A mix of sun and cloud' : avg >= 2 ? 'A bit overcast' : 'A stormy stretch'
   const lowest = [...logged].sort((a, b) => MOOD_SCORE[a.emoji] - MOOD_SCORE[b.emoji])[0]

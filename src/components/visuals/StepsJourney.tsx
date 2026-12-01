@@ -25,7 +25,8 @@ export default function StepsJourney({ km }: { km: number }) {
   const pct = Math.min(100, (km / end) * 100)
   const kmText = km >= 10 ? Math.round(km).toString() : km.toFixed(1)
   const mark = (name: string) => (/^\d/.test(name) ? `the ${name} mark` : name)
-  const startLabel = j.start.replace(/^near /, '')
+  const startName = j.start.replace(/^near /i, '')
+  const startLabel = /^near /i.test(j.start) ? `Near ${startName}` : startName
 
   return (
     <div>
@@ -34,7 +35,7 @@ export default function StepsJourney({ km }: { km: number }) {
           ? 'Start a walk to begin this week’s journey.'
           : reached
             ? j.kind === 'places'
-              ? <>You’ve walked <b className="font-semibold">{kmText} km</b> this week, about as far as <span className="text-[#2E7D32] dark:text-[#6FCF73]">{startLabel} to {reached.name}</span>.</>
+              ? <>You’ve walked <b className="font-semibold">{kmText} km</b> this week, about as far as <span className="text-[#2E7D32] dark:text-[#6FCF73]">{startName} to {reached.name}</span>.</>
               : <>You’ve walked <b className="font-semibold">{kmText} km</b> this week, past <span className="text-[#2E7D32] dark:text-[#6FCF73]">{mark(reached.name)}</span>.</>
             : <>You’ve walked <b className="font-semibold">{kmText} km</b> this week. Keep going to reach {mark(next?.name ?? '')}.</>}
       </p>

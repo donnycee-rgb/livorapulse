@@ -723,7 +723,7 @@ export const useAppStore = create<AppStore>()(
         set((s) => ({ digital: { ...s.digital, focusMode: next }, meta: { lastUpdatedAt: now() } }))
         get().pushNotification({
           title: next ? 'Focus Mode enabled' : 'Focus Mode disabled',
-          message: next ? 'Notifications and distractions are reduced.' : 'Back to standard mode.',
+          message: next ? 'Focus mode is now on in the app.' : 'Focus mode is now off.',
         })
       },
 

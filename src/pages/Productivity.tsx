@@ -1,4 +1,4 @@
-import { Pause, Play, Square, Timer, BarChart3, Target, TrendingUp, Zap, Award } from 'lucide-react'
+import { Pause, Play, Square, Timer, BarChart3, Target, TrendingUp, Award } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { BookOpen, Briefcase } from 'lucide-react'
 import RingGauge from '../components/ui/RingGauge'
@@ -17,6 +17,7 @@ import { DurationPicker, FocusGoalSheet } from '../components/focus/FocusPickers
 import WeekDots from '../components/visuals/WeekDots'
 import SeeDetails from '../components/visuals/SeeDetails'
 import { focusGrid, focusSentence } from '../lib/visualStories'
+import { daysSoFar } from '../lib/weekStory'
 
 import { useAppStore } from '../store/useAppStore'
 import { selectDimensionScores, selectProgressiveGoals } from '../store/selectors'
@@ -91,14 +92,11 @@ function ScoreImpactCard({ focusMin }: { focusMin: number }) {
         <span className="text-3xl font-black text-black/85 dark:text-white/90">{prodScore}</span>
         <span className="text-xs text-black/35 dark:text-white/30">/ 100 focus score</span>
       </div>
-      {prodScore >= 100 ? (
-        <p className="text-xs text-lp-primary font-semibold mt-2">Focus goal reached today.</p>
+      {needed === 0 ? (
+        <p className="text-xs text-lp-primary font-semibold mt-2">Daily focus goal reached.</p>
       ) : (
         <p className="text-xs text-black/50 dark:text-white/45 leading-relaxed mt-2">
-          {needed > 0
-            ? `${needed} more minutes of focus today could add up to `
-            : 'Keep going. '
-          }
+          {needed} more minutes of focus today could add up to{' '}
           <span className="font-bold text-[#6366F1]">+{gain} points</span> to your overall score.
         </p>
       )}
@@ -125,10 +123,11 @@ function WeeklySummaryCard({ focusByDay, studyByDay }: {
   studyByDay: Array<{ day: string; sessions: number }>
 }) {
   const focusGoal = useAppStore((s) => selectProgressiveGoals(s).goalFocusMinutes)
+  const sofar = new Set<string>(daysSoFar(getDayKey()))
   const totalFocus = focusByDay.reduce((s, x) => s + x.minutes, 0)
   const totalSessions = studyByDay.reduce((s, x) => s + x.sessions, 0)
-  const activeDays = focusByDay.filter(x => x.minutes > 0).length
-  const bestDay = [...focusByDay].sort((a, b) => b.minutes - a.minutes)[0]
+  const activeDays = focusByDay.filter(x => sofar.has(x.day) && x.minutes > 0).length
+  const bestDay = [...focusByDay].sort((a, b) => b.minutes - a.minutes).find(x => sofar.has(x.day))
 
   return (
     <div className="rounded-3xl p-4 lp-card">
@@ -151,7 +150,7 @@ function WeeklySummaryCard({ focusByDay, studyByDay }: {
         </div>
         <div className="flex items-center justify-between">
           <span className="text-xs text-black/45 dark:text-white/40">Active days</span>
-          <span className="text-sm font-bold text-black/80 dark:text-white/80">{activeDays} / 7</span>
+          <span className="text-sm font-bold text-black/80 dark:text-white/80">{activeDays} / {sofar.size}</span>
         </div>
         {bestDay && bestDay.minutes > 0 && (
           <div className="flex items-center justify-between">
@@ -170,7 +169,7 @@ function WeeklySummaryCard({ focusByDay, studyByDay }: {
                   className="w-full rounded-sm"
                   style={{
                     height: h,
-                    backgroundColor: x.minutes >= 60 ? '#6366F1' : x.minutes > 0 ? '#6366F155' : '#0000000A',
+                    backgroundColor: x.minutes >= focusGoal ? '#6366F1' : x.minutes > 0 ? '#6366F155' : '#0000000A',
                   }}
                 />
                 <span className="text-[8px] text-black/25 dark:text-white/20">{x.day.slice(0, 1)}</span>
@@ -184,7 +183,7 @@ function WeeklySummaryCard({ focusByDay, studyByDay }: {
 }
 
 // ---------------------------------------------------------------------------
-// Tips sidebar card
+// Focus status sidebar card
 // ---------------------------------------------------------------------------
 /** 90 → "1h 30m", 120 → "2 hours", 45 → "45 minutes" */
 /** "45m", "1h", "1h 30m" for the big numbers */
@@ -199,25 +198,23 @@ function fmtGoal(min: number) {
   return `${Math.floor(min / 60)}h ${min % 60}m`
 }
 
-function ProductivityTipCard({ focusMin }: { focusMin: number }) {
+function FocusStatusCard({ focusMin }: { focusMin: number }) {
   const focusGoal = useAppStore((s) => selectProgressiveGoals(s).goalFocusMinutes)
-  const tips = [
-    { condition: focusMin === 0, text: 'Start with a short 25-minute session. Even one focused block a day adds up significantly over a week.' },
-    { condition: focusMin > 0 && focusMin < focusGoal / 2, text: `Good start. Aim for your ${fmtGoal(focusGoal)} of focus today for a meaningful score boost.` },
-    { condition: focusMin >= focusGoal / 2 && focusMin < focusGoal, text: `Solid progress. ${focusGoal - focusMin} more minutes reaches your daily focus goal.` },
-    { condition: focusMin >= focusGoal, text: 'Excellent focus today. Take a proper break: focus lasts longer with rest in between.' },
-  ]
-  const tip = tips.find(t => t.condition) ?? tips[0]
+  const text = focusMin === 0
+    ? `No focus time logged yet today. Your daily goal is ${fmtGoal(focusGoal)}.`
+    : focusMin >= focusGoal
+    ? `${focusMin} minutes logged. Daily goal reached.`
+    : `${focusMin} of ${focusGoal} minutes logged. ${focusGoal - focusMin} minutes left.`
 
   return (
     <div className="bg-[#6366F1]/[0.06] border border-[#6366F1]/20 rounded-2xl p-4">
       <div className="flex items-center gap-2 mb-2">
         <div className="w-6 h-6 rounded-lg bg-[#6366F1]/20 flex items-center justify-center">
-          <Zap size={12} className="text-[#6366F1]" />
+          <Timer size={12} className="text-[#6366F1]" />
         </div>
-        <span className="text-xs font-bold text-[#6366F1] uppercase tracking-wider">Focus tip</span>
+        <span className="text-xs font-bold text-[#6366F1] uppercase tracking-wider">Today's focus</span>
       </div>
-      <p className="text-xs text-black/55 dark:text-white/50 leading-relaxed">{tip.text}</p>
+      <p className="text-xs text-black/55 dark:text-white/50 leading-relaxed">{text}</p>
     </div>
   )
 }
@@ -279,10 +276,10 @@ export default function Productivity() {
   )
 
   const headline = useMemo(() => {
-    if (todayFocus === 0) return 'No focus sessions yet today. Start one to build your focus score.'
-    if (todayFocus >= focusGoal) return `${todayFocus} minutes of focused work today. Excellent.`
-    if (todayFocus >= focusGoal * 0.5) return `${todayFocus} minutes of focus today. One more session would push you above your ${focusGoal}-minute goal.`
-    return `${todayFocus} minutes logged. ${focusGoal - todayFocus} more minutes to hit your ${focusGoal}-minute daily goal.`
+    if (todayFocus === 0) return 'No focus sessions logged yet today.'
+    if (todayFocus >= focusGoal) return `${todayFocus} minutes of focus today. Daily goal reached.`
+    if (todayFocus >= focusGoal * 0.5) return `${todayFocus} minutes of focus today. ${focusGoal - todayFocus} minutes to your goal.`
+    return `${todayFocus} minutes logged. ${focusGoal - todayFocus} more minutes to your ${focusGoal}-minute daily goal.`
   }, [todayFocus, focusGoal])
 
   const { status } = productivity.focusTimer
@@ -473,7 +470,7 @@ export default function Productivity() {
           </div>
           <div className="space-y-4">
             <ScoreImpactCard focusMin={todayFocus} />
-            <ProductivityTipCard focusMin={todayFocus} />
+            <FocusStatusCard focusMin={todayFocus} />
           </div>
         </div>
       )}

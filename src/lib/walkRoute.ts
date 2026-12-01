@@ -29,8 +29,17 @@ type ProfileRoute = { walkArea?: string | null; walkRoute?: unknown } | null | u
 const isStops = (v: unknown): v is Stop[] =>
   Array.isArray(v) && v.length >= 4 && v.every((s) => s && typeof s.name === 'string' && typeof s.km === 'number')
 
+/** Drop a saved stop that repeats the start label (older saved routes could contain it) */
+function withoutStart(start: string, stops: Stop[]): Stop[] {
+  const key = start.replace(/^near\s+/i, '').trim().toLowerCase()
+  return stops.filter((s) => s.name.trim().toLowerCase() !== key)
+}
+
 export function journeyFor(p: ProfileRoute): Journey {
-  if (p?.walkArea && isStops(p.walkRoute)) return { start: p.walkArea, stops: p.walkRoute, kind: 'places', chosen: true }
+  if (p?.walkArea && isStops(p.walkRoute)) {
+    const stops = withoutStart(p.walkArea, p.walkRoute)
+    if (stops.length > 0) return { start: p.walkArea, stops, kind: 'places', chosen: true }
+  }
   if (p?.walkArea) return { start: p.walkArea, stops: DISTANCE_MARKS, kind: 'distances', chosen: true }
   return { start: 'Nairobi', stops: NAIROBI_STOPS, kind: 'places', chosen: false }
 }
@@ -39,7 +48,7 @@ export function journeyFor(p: ProfileRoute): Journey {
 export function journeyOn(stops: Stop[], km: number): { reached: Stop | null; next: (Stop & { toGo: number }) | null } {
   const reached = [...stops].reverse().find((p) => km >= p.km) ?? null
   const nextPlace = stops.find((p) => km < p.km) ?? null
-  return { reached, next: nextPlace ? { ...nextPlace, toGo: Math.round((nextPlace.km - km) * 10) / 10 } : null }
+  return { reached, next: nextPlace ? { ...nextPlace, toGo: Math.max(0.1, Math.round((nextPlace.km - km) * 10) / 10) } : null }
 }
 
 /** About 1 km: the area around someone, not where they live */

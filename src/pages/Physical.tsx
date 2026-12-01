@@ -17,7 +17,7 @@ import RingGauge from '../components/ui/RingGauge'
 import PageTabs from '../components/ui/PageTabs'
 import { ActionButton, MiniStat, PageHeader } from '../components/ui/PageHeader'
 import { HABIT } from '../theme/habits'
-import { weekSentence } from '../lib/weekStory'
+import { daysSoFar, weekSentence } from '../lib/weekStory'
 import Button from '../components/ui/Button'
 import Input from '../components/ui/Input'
 import Modal from '../components/ui/Modal'
@@ -133,7 +133,7 @@ function ScoreImpactCard({ steps, sleep, nightLogged }: { steps: number; sleep: 
       {advice ? (
         <p className="text-xs text-ui-muted leading-relaxed mt-2">{advice}</p>
       ) : (
-        <p className="text-xs text-lp-primary font-semibold mt-2">Physical goal reached today!</p>
+        <p className="text-xs text-lp-primary font-semibold mt-2">Step goal and sleep goal reached today.</p>
       )}
       <div className="mt-3 pt-3 border-t border-black/[0.05] dark:border-white/[0.05]">
         <div className="text-[10px] text-black/30 dark:text-white/25 uppercase tracking-wider mb-2">Physical contribution</div>
@@ -153,13 +153,16 @@ function ScoreImpactCard({ steps, sleep, nightLogged }: { steps: number; sleep: 
 // ---------------------------------------------------------------------------
 // Weekly summary sidebar card
 // ---------------------------------------------------------------------------
-function WeeklySummaryCard({ weeklySteps, sleepHours }: {
+function WeeklySummaryCard({ weeklySteps, sleepHours, weeklyCalories }: {
   weeklySteps: Array<{ day: string; steps: number }>
   sleepHours: Array<{ day: string; hours: number }>
+  weeklyCalories: Array<{ day: string; kcal: number }>
 }) {
   const stepGoal = useAppStore((s) => selectProgressiveGoals(s).goalStepsPerDay)
   const totalSteps = weeklySteps.reduce((s, x) => s + x.steps, 0)
-  const activeDays = weeklySteps.filter(x => x.steps > 0).length
+  const activeDays = weeklySteps.filter(x =>
+    x.steps > 0 || (weeklyCalories.find(c => c.day === x.day)?.kcal ?? 0) > 0,
+  ).length
   const sleepWithData = sleepHours.filter(x => x.hours > 0)
   const avgSleep = sleepWithData.length > 0
     ? sleepWithData.reduce((s, x) => s + x.hours, 0) / sleepWithData.length
@@ -180,7 +183,7 @@ function WeeklySummaryCard({ weeklySteps, sleepHours }: {
         </div>
         <div className="flex items-center justify-between">
           <span className="text-xs text-black/45 dark:text-white/40">Active days</span>
-          <span className="text-sm font-bold text-black/80 dark:text-white/80">{activeDays} / 7</span>
+          <span className="text-sm font-bold text-black/80 dark:text-white/80">{activeDays} / {daysSoFar(getDayKey()).length}</span>
         </div>
         <div className="flex items-center justify-between">
           <span className="text-xs text-black/45 dark:text-white/40">Avg sleep</span>
@@ -231,13 +234,15 @@ export default function Physical() {
 
   const day = getDayKey()
   const goals = useAppStore(selectProgressiveGoals)
-  // Distance from walks; where only steps were logged, about 0.75 m per step
-  const weekKm = physical.weeklyDistanceKm.reduce((sum, d) => sum + (d.km || 0), 0) ||
-    physical.weeklySteps.reduce((sum, d) => sum + d.steps, 0) * 0.00075
+  // Distance from walks; on a day with only steps, about 0.75 m per step
+  const weekKm = physical.weeklySteps.reduce((sum, d) => {
+    const km = physical.weeklyDistanceKm.find((x) => x.day === d.day)?.km ?? 0
+    return sum + (km > 0 ? km : d.steps * 0.00075)
+  }, 0)
   const stepsSentence = weekSentence({ values: physical.weeklySteps.map((x) => ({ day: x.day, value: x.steps || null })), today: day, goal: stepGoal, noun: 'step goal' })
   const sleepSentence = weekSentence({ values: physical.sleepHours.map((x) => ({ day: x.day, value: x.hours || null })), today: day, goal: goals.goalSleepHours, noun: 'sleep goal' })
   const todaySteps = physical.weeklySteps.find((x) => x.day === day)?.steps ?? 0
-  const todayDistance = physical.weeklyDistanceKm.find((x) => x.day === day)?.km ?? 0
+  const todayDistance = (physical.weeklyDistanceKm.find((x) => x.day === day)?.km ?? 0) || todaySteps * 0.00075
   const todayCalories = physical.weeklyCaloriesKcal.find((x) => x.day === day)?.kcal ?? 0
   const todaySleep = physical.sleepHours.find((x) => x.day === day)?.hours ?? 0
 
@@ -266,12 +271,11 @@ export default function Physical() {
   const recent = useMemo(() => physical.activityLog.slice(0, 5), [physical.activityLog])
 
   const headline = useMemo(() => {
-    if (todaySteps >= 10000) return `${formatNumber(todaySteps)} steps today. Well past your goal.`
-    if (todaySteps >= stepGoal) return `${formatNumber(todaySteps)} steps. Daily goal reached.`
-    if (todaySteps >= 5000) return `${formatNumber(todaySteps)} steps so far. ${formatNumber(stepGoal - todaySteps)} more to reach your goal.`
-    if (todaySteps > 0) return `${formatNumber(todaySteps)} steps logged. ${formatNumber(stepGoal - todaySteps)} to go.`
+    if (stepGoal > 0 && todaySteps >= stepGoal) return `${formatNumber(todaySteps)} steps today. Daily goal reached.`
+    if (todaySteps > 0) return `${formatNumber(todaySteps)} steps logged. ${formatNumber(Math.max(0, stepGoal - todaySteps))} to go.`
+    if (todayCredit > 0) return `No steps logged today. Other activity counts as ${formatNumber(todayCredit)} steps toward your goal.`
     return 'No activity logged yet today. Tap Start walk to begin.'
-  }, [todaySteps])
+  }, [todaySteps, todayCredit, stepGoal])
 
   return (
     <div className="space-y-5">
@@ -302,6 +306,11 @@ export default function Physical() {
                 <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${stepPct}%`, background: HABIT.steps.hex }} />
               </div>
               <div className="mt-1 text-[12px] font-semibold" style={{ color: HABIT.steps.hex }}>{stepPct}% of your goal</div>
+              {todayCredit > 0 && (
+                <div className="mt-0.5 text-[11px] text-ui-muted leading-relaxed">
+                  +{formatNumber(todayCredit)} steps of credit from other activity
+                </div>
+              )}
             </div>
           </div>
           <div className="space-y-3">
@@ -401,7 +410,7 @@ export default function Physical() {
             </div>
           )}
         </div>
-        <WeeklySummaryCard weeklySteps={physical.weeklySteps} sleepHours={physical.sleepHours} />
+        <WeeklySummaryCard weeklySteps={physical.weeklySteps} sleepHours={physical.sleepHours} weeklyCalories={physical.weeklyCaloriesKcal} />
         </div>
       )}
 

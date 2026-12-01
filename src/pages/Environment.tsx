@@ -130,10 +130,10 @@ export default function Environment() {
 
   const done = view.todayHabits.size
   const subtitle = done >= goal
-    ? `Daily goal reached: ${done} green ${done === 1 ? 'habit' : 'habits'} today.`
+    ? `${done} of ${goal} green habits today. Daily goal reached.`
     : done > 0
-    ? `${done} of ${goal} green habits today. ${goal - done} more to reach your goal.`
-    : 'Tick the green things you did today. Each one counts once.'
+    ? `${done} of ${goal} green habits today. ${goal - done} more for your daily goal.`
+    : `Daily goal: ${goal} green habits. Each one counts once a day.`
 
   const tick = (h: Habit) => {
     const wasDone = view.todayHabits.has(h)
@@ -166,9 +166,11 @@ export default function Environment() {
               <span className="text-[11px] text-ui-muted mt-1">habits</span>
             </RingGauge>
             <div className="min-w-0">
-              <div className="text-[12px] font-semibold text-ui-muted">Today</div>
+              <div className="text-[12px] font-semibold text-ui-muted">Daily goal</div>
               <div className="text-[20px] font-extrabold text-ui-ink leading-tight">{done >= goal ? 'Goal reached' : `${goal - done} to go`}</div>
-              <div className="text-[12px] font-semibold mt-0.5" style={{ color: HABIT.eco.hex }}>Each habit counts once a day</div>
+              <div className="text-[12px] font-semibold mt-0.5" style={{ color: HABIT.eco.hex }}>
+                {done} of {HABIT_KEYS.length} habits ticked
+              </div>
             </div>
           </div>
           <div className="space-y-3">
@@ -190,9 +192,16 @@ export default function Environment() {
       {tab === 'today' && (
         <div className="grid lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-4">
           <section className="lp-card rounded-3xl p-5 min-w-0" aria-label="Today's green habits">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h2 className="text-[15px] font-bold text-ui-ink">What did you do today?</h2>
-              <span className="text-[12px] font-semibold text-ui-muted rounded-full bg-ui-raised px-2.5 py-1 tabular-nums">{done} / {HABIT_KEYS.length}</span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[12px] font-semibold text-ui-muted rounded-full bg-ui-raised px-2.5 py-1 tabular-nums">
+                  {done} of {HABIT_KEYS.length} ticked
+                </span>
+                <span className="text-[12px] font-semibold text-ui-muted rounded-full bg-ui-raised px-2.5 py-1 tabular-nums">
+                  Goal {goal}
+                </span>
+              </div>
             </div>
             <ul className="space-y-2">
               {HABIT_KEYS.map((h) => {

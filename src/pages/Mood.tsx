@@ -1,7 +1,7 @@
 import {
   Smile, SmilePlus, Meh, Frown, CloudRain,
   Heart, Target, TrendingUp, TrendingDown,
-  Minus, Zap, Wind,
+  Minus, Wind,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import PageTabs from '../components/ui/PageTabs'
@@ -15,7 +15,7 @@ import MoodTimelineChart from '../components/charts/MoodTimelineChart'
 import StressLineChart from '../components/charts/StressLineChart'
 import MoodWeatherWeek from '../components/visuals/MoodWeatherWeek'
 import SeeDetails from '../components/visuals/SeeDetails'
-import { moodForecastSentence } from '../lib/weekStory'
+import { daysSoFar, moodForecastSentence } from '../lib/weekStory'
 
 import type { MoodEmoji } from '../data/types'
 import { useAppStore } from '../store/useAppStore'
@@ -123,11 +123,10 @@ function ScoreImpactCard({ emoji, stressScore }: {
       </div>
       <p className="text-xs text-black/50 dark:text-white/45 leading-relaxed mt-2">
         {stressScore >= 4
-          ? 'High stress is reducing your mental score. Try a short focus session or a walk.'
+          ? 'High stress lowers the stress part of this score.'
           : stressScore <= 2
-          ? 'Low stress is boosting your mental score. Keep it up.'
-          : 'Moderate stress. Logging your mood daily helps track patterns over time.'
-        }
+          ? 'Low stress keeps the stress part of this score high.'
+          : 'Stress is in the middle of the 1 to 5 scale.'}
       </p>
       <div className="mt-3 pt-3 border-t border-black/[0.05] dark:border-white/[0.05]">
         <div className="space-y-2">
@@ -177,7 +176,12 @@ function WeeklySummaryCard({ moodByDay, stressByDay }: {
   })).filter(m => m.count > 0)
 
   const dominantMood = moodCounts.sort((a, b) => b.count - a.count)[0]
-  const loggedDays = moodByDay.filter(x => x.emoji).length
+  const sofar = daysSoFar(getDayKey())
+  const loggedDays = sofar.filter((day) => {
+    const moodLogged = moodByDay.find((x) => x.day === day)?.emoji != null
+    const stressLogged = stressByDay.find((x) => x.day === day)?.score != null
+    return moodLogged || stressLogged
+  }).length
 
   return (
     <div className="rounded-3xl p-4 lp-card">
@@ -190,7 +194,7 @@ function WeeklySummaryCard({ moodByDay, stressByDay }: {
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
           <span className="text-xs text-black/45 dark:text-white/40">Days logged</span>
-          <span className="text-sm font-bold text-black/80 dark:text-white/80">{loggedDays} / 7</span>
+          <span className="text-sm font-bold text-black/80 dark:text-white/80">{loggedDays} / {sofar.length}</span>
         </div>
         <div className="flex items-center justify-between">
           <span className="text-xs text-black/45 dark:text-white/40">Avg stress</span>
@@ -236,55 +240,33 @@ function WeeklySummaryCard({ moodByDay, stressByDay }: {
 }
 
 // ---------------------------------------------------------------------------
-// Wellness tip sidebar card
+// Today's check-in sidebar card
 // ---------------------------------------------------------------------------
-function WellnessTipCard({ stressScore, emoji }: {
+function CheckInCard({ stressScore, emoji }: {
   stressScore: number | null; emoji: MoodEmoji | null
 }) {
-  const tips = [
-    {
-      condition: stressScore !== null && stressScore >= 4,
-      title: 'High stress detected',
-      text: 'A 10-minute walk or a short breathing exercise can reduce cortisol levels significantly. Your physical activity and focus scores both improve when stress is managed.',
-      color: '#FF6B6B',
-    },
-    {
-      condition: emoji === '😄' || emoji === '🙂',
-      title: 'Great mental state',
-      text: 'You are in a good frame of mind. A good time for deep work, creative tasks or learning something new.',
-      color: '#4CAF50',
-    },
-    {
-      condition: stressScore === 3,
-      title: 'Moderate stress',
-      text: 'Moderate stress is normal. Logging it daily shows your own pattern, for example whether it rises mid-week.',
-      color: '#FFA500',
-    },
-    {
-      condition: true,
-      title: 'Track your patterns',
-      text: 'Logging mood daily for 7 days unlocks trend insights. You will start seeing what activities, days, or habits affect your mental wellbeing most.',
-      color: '#6366F1',
-    },
-  ]
-
-  const tip = tips.find(t => t.condition) ?? tips[3]
+  const level = emoji ? MOOD_LEVELS.find((m) => m.emoji === emoji) ?? null : null
+  const complete = level !== null && stressScore !== null
 
   return (
-    <div
-      className="rounded-2xl border p-4"
-      style={{ backgroundColor: tip.color + '08', borderColor: tip.color + '25' }}
-    >
+    <div className="rounded-2xl border border-ui-line/10 bg-ui-raised p-4">
       <div className="flex items-center gap-2 mb-2">
-        <div className="w-6 h-6 rounded-lg flex items-center justify-center"
-          style={{ backgroundColor: tip.color + '20' }}>
-          <Zap size={12} style={{ color: tip.color }} />
+        <div className="w-6 h-6 rounded-lg flex items-center justify-center bg-lp-primary/15">
+          <Target size={12} className="text-lp-primary" />
         </div>
-        <span className="text-xs font-bold uppercase tracking-wider" style={{ color: tip.color }}>
-          {tip.title}
+        <span className="text-xs font-bold uppercase tracking-wider text-ui-muted">
+          Today's check-in
         </span>
       </div>
-      <p className="text-xs text-black/55 dark:text-white/50 leading-relaxed">{tip.text}</p>
+      <p className="text-sm font-semibold text-ui-ink">
+        {level ? `Mood: ${level.label}.` : 'Mood not logged yet.'}{' '}
+        {stressScore !== null ? `Stress: ${stressScore}/5.` : 'Stress not logged yet.'}
+      </p>
+      <p className="text-xs text-ui-muted mt-1 leading-relaxed">
+        {complete
+          ? 'Your mental score uses 60% mood and 40% stress.'
+          : 'Log both to complete today.'}
+      </p>
     </div>
   )
 }
@@ -317,13 +299,7 @@ function MoodTab() {
     if (!level && stressScore === null) return 'How are you today? Log your mood and stress below.'
     if (!level) return `Stress: ${stressScore}/5. Log your mood too.`
     if (stressScore === null) return `Mood: ${level.label}. Log your stress too.`
-    if (stressScore >= 4 && (level.emoji === '😕' || level.emoji === '😣')) {
-      return `Mood: ${level.label} · Stress: ${stressScore}/5. A tough day. A short walk or a break can help.`
-    }
-    if (stressScore <= 2 && (level.emoji === '😄' || level.emoji === '🙂')) {
-      return `Mood: ${level.label} · Stress: ${stressScore}/5. A good day so far.`
-    }
-    return `Mood: ${level.label} · Stress: ${stressScore}/5. Log daily to see your weekly pattern.`
+    return `Mood: ${level.label} · Stress: ${stressScore}/5.`
   }, [currentLevel, stressScore])
 
   const stressLevels = [
@@ -504,7 +480,7 @@ function MoodTab() {
           </div>
           <div className="grid md:grid-cols-2 gap-4 [&>*]:h-full">
             <ScoreImpactCard emoji={todayEmoji} stressScore={stressScore} />
-            <WellnessTipCard stressScore={stressScore} emoji={todayEmoji} />
+            <CheckInCard stressScore={stressScore} emoji={todayEmoji} />
           </div>
         </div>
       )}
