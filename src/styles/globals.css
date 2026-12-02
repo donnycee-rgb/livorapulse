@@ -180,3 +180,57 @@ input[type='radio'] {
 @media (prefers-reduced-motion: reduce) {
   .lp-twinkle { animation: none; opacity: 0.6; }
 }
+
+/* ─── Boot splash: the mark draws itself ──────────────────────────────────
+   Only stroke-dashoffset, stroke/fill opacity and transform animate. The two
+   paths are normalised with pathLength="1", so one keyframe set works for the
+   pair. Phase timing lives in components/boot/AnimatedMark.tsx. */
+@keyframes lp-mark-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes lp-mark-stroke-out {
+  from { stroke-opacity: 1; }
+  to { stroke-opacity: 0; }
+}
+@keyframes lp-mark-fill-in {
+  from { fill-opacity: 0; }
+  to { fill-opacity: 1; }
+}
+@keyframes lp-mark-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes lp-mark-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.97; }
+  50% { transform: scale(1.014); opacity: 1; }
+}
+
+.lp-mark-path {
+  fill-opacity: 0;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation:
+    lp-mark-draw var(--lp-draw-duration, 1080ms) cubic-bezier(0.6, 0.02, 0.32, 1) var(--lp-draw-delay, 0ms) forwards,
+    lp-mark-stroke-out var(--lp-stroke-duration, 300ms) ease-out var(--lp-stroke-delay, 1020ms) forwards,
+    lp-mark-fill-in var(--lp-fill-duration, 420ms) ease-out var(--lp-fill-delay, 820ms) forwards;
+}
+
+.lp-mark-static { animation: lp-mark-fade 480ms ease-out both; }
+.lp-mark-static .lp-mark-path {
+  animation: none;
+  fill-opacity: 1;
+  stroke-opacity: 0;
+}
+
+.lp-mark-breathe { animation: lp-mark-breathe 3.8s ease-in-out infinite; transform-origin: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-mark-drawing { animation: lp-mark-fade 480ms ease-out both; }
+  .lp-mark-drawing .lp-mark-path {
+    animation: none;
+    fill-opacity: 1;
+    stroke-opacity: 0;
+  }
+  .lp-mark-breathe { animation: none; }
+}
