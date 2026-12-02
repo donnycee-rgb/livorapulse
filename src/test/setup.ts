@@ -1,4 +1,8 @@
-// Tests run in Node, which has no localStorage: give each test a fresh in-memory one
+// Tests run in Node, which has no working localStorage: install a small
+// in-memory one before any test file (and so any store) is imported. Node 22+
+// ships an experimental global `localStorage` that only works with a valid
+// `--localstorage-file`; stores capture the object at import time, so it must
+// already be this one.
 import { beforeEach } from 'vitest'
 
 class MemoryStorage {
@@ -11,6 +15,14 @@ class MemoryStorage {
   setItem(key: string, value: string) { this.data.set(key, String(value)) }
 }
 
+const storage = new MemoryStorage()
+
+Object.defineProperty(globalThis, 'localStorage', {
+  value: storage,
+  configurable: true,
+  writable: true,
+})
+
 beforeEach(() => {
-  Object.defineProperty(globalThis, 'localStorage', { value: new MemoryStorage(), configurable: true, writable: true })
+  storage.clear()
 })

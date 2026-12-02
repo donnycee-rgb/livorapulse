@@ -1,9 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 
 import App from './App'
 import AppToaster from './components/ui/Toaster'
+import BootSplash from './components/boot/BootSplash'
+import {
+  peekBootRequest, requestBoot, shouldPlayColdStart, subscribeBoot, takeBootRequest, type BootLoadResult,
+} from './boot/bootMachine'
 import { useThemeSync } from './hooks/useThemeSync'
 import { useAuthStore } from './store/useAuthStore'
 import { readGoogleReturn } from './auth/googleReturn'
@@ -24,7 +28,9 @@ function Root() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const hydrateFromApi = useAppStore((s) => s.hydrateFromApi)
   const syncDashboardScore = useAppStore((s) => s.syncDashboardScore)
-  const [authReady, setAuthReady] = useState(false)
+  const [authReady, setAuthReady] = useState(() => useAuthStore.persist.hasHydrated())
+  const [booting, setBooting] = useState(() => peekBootRequest() != null)
+  const appRef = useRef<HTMLDivElement>(null)
 
   // Upload walks that were saved on this phone while offline or signed out
   usePendingWalkSync()
@@ -32,21 +38,75 @@ function Root() {
   // Wait for auth store hydration
   useEffect(() => {
     const unsub = useAuthStore.persist.onFinishHydration(() => setAuthReady(true))
-    if (useAuthStore.persist.hasHydrated()) setAuthReady(true)
+    setAuthReady(useAuthStore.persist.hasHydrated())
     return () => unsub()
   }, [])
 
-  // Verify token is still valid
+  // A splash can be asked for before this mounts (cold start, read at module
+  // level) or later (after a sign-in). The module-level played flag means only
+  // the first request can win.
+  useEffect(() => {
+    const sync = () => {
+      if (peekBootRequest() == null) return
+      takeBootRequest()
+      setBooting(true)
+    }
+    sync()
+    return subscribeBoot(sync)
+  }, [])
+
+  // Keep the app underneath still while the splash is up: no scrolling, no
+  // taps, and nothing for a screen reader to wander into.
+  useEffect(() => {
+    if (!booting) return
+    const el = appRef.current
+    if (!el) return
+    el.setAttribute('inert', '')
+    el.setAttribute('aria-hidden', 'true')
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      el.removeAttribute('inert')
+      el.removeAttribute('aria-hidden')
+      document.body.style.overflow = previousOverflow
+    }
+  }, [booting])
+
+  // One dashboard load at a time. The boot splash, the outbox sync, coming
+  // back to the tab and StrictMode's second effect run all share this promise.
+  const refreshInFlight = useRef<Promise<void> | null>(null)
+  const refresh = useCallback((): Promise<void> => {
+    if (refreshInFlight.current) return refreshInFlight.current
+    const run = Promise.allSettled([
+      hydrateFromApi(),
+      syncDashboardScore(),
+      pullSleepSession(),
+    ]).then(() => undefined)
+    refreshInFlight.current = run
+    void run.finally(() => {
+      if (refreshInFlight.current === run) refreshInFlight.current = null
+    })
+    return run
+  }, [hydrateFromApi, syncDashboardScore])
+
+  // The splash owns the first profile + data load. The result tells it whether
+  // to reveal the app (ok/offline) or step aside because the session ended.
+  const bootLoadInFlight = useRef<Promise<BootLoadResult> | null>(null)
+  const bootLoad = useCallback((): Promise<BootLoadResult> => {
+    if (!bootLoadInFlight.current) {
+      bootLoadInFlight.current = loadMe().then(async (result) => {
+        if (result === 'ok') await refresh()
+        return result
+      })
+    }
+    return bootLoadInFlight.current
+  }, [loadMe, refresh])
+
+  // Verify the token is still valid and load the first screen's data
   useEffect(() => {
     if (!authReady) return
-    loadMe().catch(() => null)
-  }, [authReady, loadMe])
-
-  const refresh = useCallback(() => {
-    hydrateFromApi().catch(() => null)
-    syncDashboardScore().catch(() => null)
-    pullSleepSession().catch(() => null)
-  }, [hydrateFromApi, syncDashboardScore])
+    void bootLoad()
+  }, [authReady, bootLoad])
 
   // Upload logs saved on this phone while offline, whenever possible
   useOutboxSync(refresh)
@@ -61,7 +121,7 @@ function Root() {
   // Coming back to the app (switching from another app or tab, unlocking the
   // phone) pulls fresh data, so what was logged on another device shows here
   // too. Not more than once every 20 seconds; always on a new day (a new week
-  // starts the charts again on Monday).
+  // starts the charts again on Monday). This never starts the splash.
   useEffect(() => {
     if (!isAuthenticated) return
     let loadedOn = new Date().toDateString()
@@ -78,10 +138,15 @@ function Root() {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [isAuthenticated, refresh])
 
+  const finishBoot = useCallback(() => setBooting(false), [])
+
   return (
     <>
-      <App />
-      <AppToaster />
+      <div ref={appRef}>
+        <App />
+        <AppToaster />
+      </div>
+      {booting && authReady && <BootSplash load={bootLoad} onDone={finishBoot} />}
     </>
   )
 }
@@ -101,6 +166,16 @@ const googleCode = readGoogleReturn(window.location)
 if (googleCode) {
   window.history.replaceState(null, '', '/dashboard') // keep the code out of the address bar and history
   void useAuthStore.getState().completeGoogleSignIn(googleCode)
+}
+
+// A cold start shows the splash only when someone is already saved on this
+// phone. Public links and signed-out visitors go straight in; a Google return
+// asks for it from the auth store once the exchange has succeeded.
+if (shouldPlayColdStart({
+  pathname: window.location.pathname,
+  isAuthenticated: useAuthStore.getState().isAuthenticated,
+})) {
+  requestBoot('cold')
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

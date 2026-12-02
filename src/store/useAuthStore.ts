@@ -4,6 +4,7 @@ import { apiGet, apiPost } from '../api/client'
 import {
   clearTokens, getAccessToken, getRefreshToken, onTokensChanged, setAccessTokenOnly, setSessionExpiredHandler, setTokens,
 } from '../api/session'
+import { requestBoot, type BootLoadResult } from '../boot/bootMachine'
 
 export type AuthUser = {
   id: string
@@ -73,7 +74,7 @@ type AuthState = {
   verifyEmail: (code: string) => Promise<void>
   resendVerification: () => Promise<void>
   resetPassword: (token: string, password: string) => Promise<void>
-  loadMe: () => Promise<void>
+  loadMe: () => Promise<BootLoadResult>
   hydrateFromApi: () => Promise<void>
 }
 
@@ -82,6 +83,15 @@ const APP_STORE_KEY = 'livorapulse-store-v1'
 
 function clearAppStore() {
   localStorage.removeItem(APP_STORE_KEY)
+}
+
+// One /me request at a time. The boot splash, StrictMode's second effect run
+// and a just-finished sign-in all ask for the profile at once; they share it.
+let meInFlight: Promise<BootLoadResult> | null = null
+
+/** The browser already knows there is no connection (see loadMe). */
+function isOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -146,6 +156,9 @@ export const useAuthStore = create<AuthState>()(
           )
           setTokens({ accessToken: res.accessToken, refreshToken: res.refreshToken })
           set({ accessToken: res.accessToken, isAuthenticated: true, oauthPending: false })
+          // Google opened this page load without a local session; now that the
+          // exchange has succeeded, this is a sign-in worth the splash.
+          requestBoot('google')
           get().loadMe().catch(() => null)
         } catch {
           set({ oauthPending: false })
@@ -190,6 +203,9 @@ export const useAuthStore = create<AuthState>()(
           setTokens({ accessToken: res.accessToken, refreshToken: res.refreshToken })
           const onboardingComplete = res.user.profile?.onboardingComplete ?? false
           set({ user: res.user, status: 'idle', isAuthenticated: true, onboardingComplete })
+          // Password sign-in always earns the one splash for this page load;
+          // registration deliberately does not.
+          requestBoot('login')
           // Load full profile (includes gender, goals etc.) immediately after login
           get().loadMe().catch(() => null)
         } catch (e) {
@@ -225,16 +241,41 @@ export const useAuthStore = create<AuthState>()(
       },
 
       loadMe: async () => {
-        if (!get().accessToken && !getAccessToken()) return
-        set({ status: 'loading' })
-        try {
-          const res = await apiGet<{ success: boolean; data: AuthUser }>('/api/auth/me')
-          const onboardingComplete = res.data.profile?.onboardingComplete ?? false
-          set({ user: res.data, status: 'idle', isAuthenticated: true, onboardingComplete, profileLoaded: true })
-        } catch {
-          // Signing out happens only when the session can't be renewed (the
-          // API client handles that). Being offline must never sign anyone out.
+        if (!get().accessToken && !getAccessToken()) return 'unauthorized'
+        if (meInFlight) return meInFlight
+
+        // Offline is a normal way to use the app, not a failure to wait on.
+        // Skip a request that cannot succeed: the saved data is already on the
+        // phone and the outbox sends anything new when the connection returns.
+        if (isOffline()) {
           set({ status: 'idle' })
+          return 'unreachable'
+        }
+
+        const run = (async (): Promise<BootLoadResult> => {
+          set({ status: 'loading' })
+          try {
+            const res = await apiGet<{ success: boolean; data: AuthUser }>('/api/auth/me')
+            const onboardingComplete = res.data.profile?.onboardingComplete ?? false
+            set({ user: res.data, status: 'idle', isAuthenticated: true, onboardingComplete, profileLoaded: true })
+            return 'ok'
+          } catch (error) {
+            // Signing out happens only when the session can't be renewed (the
+            // API client handles that). Being offline must never sign anyone
+            // out, so this only reports what happened; it never clears tokens.
+            set({ status: 'idle' })
+            const err = error as { status?: number; offline?: boolean; sessionEnded?: boolean }
+            if (err?.offline) return 'unreachable'
+            if (err?.status === 401 || err?.sessionEnded) return 'unauthorized'
+            return 'unreachable'
+          }
+        })()
+
+        meInFlight = run
+        try {
+          return await run
+        } finally {
+          if (meInFlight === run) meInFlight = null
         }
       },
     }),
