@@ -59,7 +59,7 @@ export const PHASES: Record<Phase, { label: string; hex: string; rgb: string; li
 
 export type CycleStatus = {
   lastPeriodStart: string
-  /** Last logged day of that period (older servers leave it out) */
+ 
   lastPeriodEnd?: string
   dayOfCycle: number
   phase: Phase
@@ -90,11 +90,10 @@ export type PeriodSummary = {
   heaviestFlow: Flow | null
   symptoms: string[]
   notes: string[]
-  /** Days from this period's start to the next one (null for the latest, or a gap too odd to trust) */
+
   cycleLength: number | null
 }
 
-// ── Dates as YYYY-MM-DD calendar days (no time zones) ──────────────────────
 
 const pad = (n: number) => String(n).padStart(2, '0')
 /** Today in the person's own time zone */
@@ -110,11 +109,11 @@ export function shortDate(k: string, weekday = false): string {
   return toUTC(k).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC', ...(weekday ? { weekday: 'short' } : {}) })
 }
 
-/** "17–19 Nov", or "30 Nov – 2 Dec" across months */
+
 export function dateRange(a: string, b: string): string {
   if (a === b) return shortDate(a)
   if (a.slice(0, 7) !== b.slice(0, 7)) return `${shortDate(a)} – ${shortDate(b)}`
-  // same month: put the range where the day goes ("17–19 Nov", or "Nov 17–19" in US English)
+ 
   const db = Number(b.slice(8))
   return shortDate(b).replace(new RegExp(`\\b${db}\\b`), `${Number(a.slice(8))}–${db}`)
 }

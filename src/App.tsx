@@ -17,6 +17,10 @@ import {
 // Public, opened from a shared link only
 const SharedSummary = lazy(() => import('./pages/SharedSummary'))
 
+// Dev-only workbench for the boot splash. The route below is stripped from
+// production builds along with this import.
+const BootPreview = import.meta.env.DEV ? lazy(() => import('./pages/BootPreview')) : null
+
 export default function App() {
   return (
     // Only public lazy pages reach this fallback; signed-in pages load inside
@@ -58,6 +62,9 @@ export default function App() {
 
         {/* Public: a health summary someone shared; the token is the only key */}
         <Route path="/shared/summary/:token" element={<SharedSummary />} />
+
+        {/* Dev-only: inspect the boot mark drawing, frame by frame */}
+        {import.meta.env.DEV && BootPreview ? <Route path="/__boot-preview" element={<BootPreview />} /> : null}
 
         <Route path="/home" element={<Navigate to="/" replace />} />
         <Route path="*" element={<Layout><NotFound /></Layout>} />
