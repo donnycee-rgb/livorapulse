@@ -44,9 +44,9 @@ export function selectLifePulseScore(s: AppState): number {
   return s.dashboard.score ?? 0
 }
 
-/** False until anything has been logged in the last 7 days */
+/** False until the score has actually come back from the server (seed state is 0, not a score) */
 export function selectScoreReady(s: AppState): boolean {
-  return s.dashboard.scoreReady ?? true
+  return s.dashboard.scoreReady ?? false
 }
 
 /** Each area's 7-day value behind the LifePulse Score; null = not tracked this week */

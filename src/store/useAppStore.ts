@@ -1017,6 +1017,10 @@ export const useAppStore = create<AppStore>()(
               user: s.user,
               goals: s.goals,
               onboarding: s.onboarding,
+              // The score comes from a separate request (syncDashboardScore),
+              // so don't wipe the last known one here: it may still be in
+              // flight, or this may be an offline start where it can't run.
+              dashboard: savedThisWeek ? s.dashboard : clean.dashboard,
               physical: keep('physical'),
               digital: keep('digital'),
               mood: keep('mood'),
@@ -1205,6 +1209,11 @@ export const useAppStore = create<AppStore>()(
         meta: s.meta,
         goals: s.goals,
         onboarding: s.onboarding,
+        // The score is calculated by the server, so keep the last known one on
+        // the phone. Without this an offline start shows "—" until the network
+        // returns, even though everything it is built from is already saved.
+        // It is replaced by the next sync; `loading` is never restored as true.
+        dashboard: { ...s.dashboard, loading: false },
       } satisfies Partial<AppState>),
     },
   ),

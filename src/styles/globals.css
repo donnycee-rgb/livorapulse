@@ -234,3 +234,214 @@ input[type='radio'] {
   }
   .lp-mark-breathe { animation: none; }
 }
+
+/* ─── Boot splash: settle-in and the quiet wait ───────────────────────────
+   The drawing above owns 0–1.6s. From 1.6s the ring, pulse line and dots
+   settle in; the wordmark arrives at 1.8s, so the whole mark is composed by
+   about 2.2s — the same moment the boot machine may start its reveal.
+   Only transform and opacity move. The waiting loop only runs while the
+   data has not arrived, and never under reduced motion. */
+@keyframes lp-boot-ring-in {
+  from { opacity: 0; transform: scale(0.78); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes lp-boot-breathe {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50%      { opacity: 0.95; transform: scale(1.035); }
+}
+@keyframes lp-boot-line-in {
+  from { transform: scaleX(0); opacity: 0; }
+  to   { transform: scaleX(1); opacity: 1; }
+}
+@keyframes lp-boot-line-pulse {
+  0%, 100% { opacity: 0.45; }
+  50%      { opacity: 1; }
+}
+@keyframes lp-boot-dot-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes lp-boot-dot-pulse {
+  0%, 100% { opacity: 0.4; transform: scale(0.86); }
+  45%      { opacity: 1; transform: scale(1.18); }
+}
+@keyframes lp-boot-word-in {
+  from { opacity: 0; transform: translateY(7px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.lp-boot {
+  opacity: 1;
+  transition: opacity 450ms ease;
+  will-change: opacity;
+}
+.lp-boot-leave {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.lp-boot-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: clamp(240px, 74vw, 340px);
+  transform: translateZ(0);
+}
+
+.lp-boot-markwrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(190px, 58vw, 236px);
+  aspect-ratio: 860 / 640;
+}
+
+.lp-boot-ring {
+  position: absolute;
+  inset: -20px;
+  border: 1px solid rgba(61, 154, 65, 0.22);
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(0.78);
+  animation: lp-boot-ring-in 620ms ease-out 1600ms both;
+}
+
+.lp-boot-mark {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+}
+
+.lp-boot-rail {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 168px;
+  height: 16px;
+  margin-top: 8px;
+  opacity: 0;
+  transform: translateY(3px);
+  animation: lp-boot-word-in 360ms ease-out 1680ms both;
+}
+
+.lp-boot-rail-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  margin-top: -0.5px;
+  background: linear-gradient(to right, transparent, rgba(61, 154, 65, 0.5), transparent);
+  transform: scaleX(0);
+  animation: lp-boot-line-in 520ms cubic-bezier(0.3, 0.7, 0.3, 1) 1600ms both;
+}
+
+.lp-boot-dot {
+  position: relative;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #3d9a41;
+  opacity: 0;
+  animation: lp-boot-dot-in 320ms ease-out both;
+}
+.lp-boot-dot-1 { animation-delay: 1740ms; }
+.lp-boot-dot-2 { animation-delay: 1860ms; }
+.lp-boot-dot-3 { animation-delay: 1980ms; }
+
+.lp-boot-word {
+  margin-top: 14px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: #0f172a;
+  opacity: 0;
+  transform: translateY(7px);
+  animation: lp-boot-word-in 520ms cubic-bezier(0.2, 0.7, 0.3, 1) 1800ms both;
+}
+.lp-boot-word span { color: #3d9a41; }
+
+.lp-boot-hint {
+  min-height: 16px;
+  margin-top: 12px;
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  color: rgba(17, 24, 39, 0.46);
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 380ms ease, transform 380ms ease;
+}
+.lp-boot-waiting .lp-boot-hint {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* The quiet wait: the pulse keeps a slow, low-contrast rhythm. */
+.lp-boot-waiting .lp-boot-ring {
+  animation:
+    lp-boot-ring-in 620ms ease-out 1600ms both,
+    lp-boot-breathe 3600ms ease-in-out 2200ms infinite;
+}
+.lp-boot-waiting .lp-boot-rail-line {
+  animation:
+    lp-boot-line-in 520ms cubic-bezier(0.3, 0.7, 0.3, 1) 1600ms both,
+    lp-boot-line-pulse 2800ms ease-in-out 2200ms infinite;
+}
+.lp-boot-waiting .lp-boot-dot-1 {
+  animation:
+    lp-boot-dot-in 320ms ease-out 1740ms both,
+    lp-boot-dot-pulse 1900ms ease-in-out 2200ms infinite;
+}
+.lp-boot-waiting .lp-boot-dot-2 {
+  animation:
+    lp-boot-dot-in 320ms ease-out 1860ms both,
+    lp-boot-dot-pulse 1900ms ease-in-out 2380ms infinite;
+}
+.lp-boot-waiting .lp-boot-dot-3 {
+  animation:
+    lp-boot-dot-in 320ms ease-out 1980ms both,
+    lp-boot-dot-pulse 1900ms ease-in-out 2560ms infinite;
+}
+
+/* Reduced motion: no drawing, no waiting loop — just the composed mark. */
+.lp-boot-reduced .lp-boot-ring,
+.lp-boot-reduced .lp-boot-rail,
+.lp-boot-reduced .lp-boot-rail-line,
+.lp-boot-reduced .lp-boot-dot,
+.lp-boot-reduced .lp-boot-word {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+.lp-boot-reduced .lp-boot-hint {
+  opacity: 0.8;
+  transform: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-boot-ring,
+  .lp-boot-rail,
+  .lp-boot-rail-line,
+  .lp-boot-dot,
+  .lp-boot-word,
+  .lp-boot-waiting .lp-boot-ring,
+  .lp-boot-waiting .lp-boot-rail-line,
+  .lp-boot-waiting .lp-boot-dot-1,
+  .lp-boot-waiting .lp-boot-dot-2,
+  .lp-boot-waiting .lp-boot-dot-3 {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .lp-boot-hint {
+    opacity: 0.8;
+    transform: none;
+    transition: none;
+  }
+  .lp-boot { transition-duration: 220ms; }
+}
